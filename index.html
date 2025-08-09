@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Juego de Verbos — Base vs Past Simple</title>
+  <style>
+    :root{
+      --bg:#0f1724; --card:#f8fafc; --accent:#0ea5a4; --muted:#94a3b8;
+    }
+    *{box-sizing:border-box;font-family:Inter, system-ui, Arial, sans-serif}
+    body{margin:0;min-height:100vh;background:linear-gradient(180deg,#031226 0%, #05223a 100%);color:var(--card);display:flex;flex-direction:column;align-items:center;padding:20px;}
+    .container{width:100%;max-width:1100px}
+    header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:18px}
+    h1{font-size:20px;margin:0}
+    .controls{display:flex;gap:10px;align-items:center}
+    button{background:var(--accent);color:#022;border:none;padding:8px 12px;border-radius:8px;font-weight:600;cursor:pointer}
+    button.ghost{background:transparent;border:1px solid rgba(255,255,255,0.12);color:var(--card)}
+    .stats{display:flex;gap:10px;align-items:center;color:var(--muted);font-size:14px}
+    .game{background:rgba(255,255,255,0.03);padding:16px;border-radius:12px;box-shadow:0 6px 18px rgba(2,6,23,0.6)}
+    .grid{display:grid;gap:10px;justify-items:stretch}
+    /* responsive grid columns */
+    @media (min-width:1000px){ .grid{grid-template-columns:repeat(8,1fr)} }
+    @media (min-width:760px) and (max-width:999px){ .grid{grid-template-columns:repeat(6,1fr)} }
+    @media (max-width:759px){ .grid{grid-template-columns:repeat(4,1fr)} }
+    .card{background:#071425;border-radius:8px;min-height:80px;display:flex;align-items:center;justify-content:center;padding:10px;color:var(--card);text-align:center;cursor:pointer;position:relative;transition:transform .18s; border:1px solid rgba(255,255,255,0.03)}
+    .card:hover{transform:translateY(-4px)}
+    .card.flipped{background:linear-gradient(180deg,#ffffff 0%, #f0f9f9 100%);color:#031226;font-weight:700}
+    .card.matched{background:linear-gradient(180deg,#d1fae5 0%, #bbf7d0 100%);color:#013220;box-shadow:0 6px 20px rgba(2,6,23,0.15);cursor:default;transform:none}
+    .small{font-size:12px;color:var(--muted);font-weight:600}
+    .instructions{margin:12px 0;color:var(--muted);font-size:14px}
+    footer{margin-top:12px;color:var(--muted);font-size:13px;text-align:center}
+    .message{margin-top:12px;padding:10px;border-radius:8px;background:rgba(255,255,255,0.02);color:var(--card)}
+    .title-small{font-size:13px;color:var(--muted)}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Juego: Empareja — Forma base ↔ Past Simple + Ejemplo</h1>
+        <div class="title-small">Objetivo: clickear la forma base del verbo y luego su pasada con la oración. ¡Encuentra todas las parejas!</div>
+      </div>
+      <div class="controls">
+        <div class="stats">
+          <div><strong>Movimientos:</strong> <span id="moves">0</span></div>
+          <div><strong>Tiempo:</strong> <span id="timer">00:00</span></div>
+          <div><strong>Emparejadas:</strong> <span id="matchedCount">0</span>/<span id="totalPairs">0</span></div>
+        </div>
+        <button id="shuffleBtn" title="Reiniciar/mezclar">Reiniciar</button>
+      </div>
+    </header>
+
+    <div class="instructions">
+      <strong>Instrucciones:</strong> Haz clic en una tarjeta con la <em>forma base</em> (ej. <em>go</em>) y luego en la tarjeta con su <em>past simple + oración</em> (ej. <em>went — I went to the park yesterday.</em>). Si coinciden, quedan emparejadas. Completa todas las parejas.
+    </div>
+
+    <main class="game">
+      <div id="grid" class="grid"></div>
+      <div id="message" class="message" style="display:none"></div>
+    </main>
+
+    <footer>
+      Guardar este archivo como <code>index.html</code> y súbelo a GitHub. Si activas GitHub Pages en la rama principal, podrás abrirlo como sitio web.
+    </footer>
+  </div>
+
+  <script>
+    // Lista de verbos (base, past, ejemplo)
+    const verbs = [
+      ["go","went","I went to the park yesterday."],
+      ["be","was/were","She was happy last night."],
+      ["have","had","They had lunch at noon."],
+      ["do","did","He did his homework."],
+      ["say","said","She said hello to everyone."],
+      ["get","got","I got a gift for my birthday."],
+      ["make","made","He made a cake."],
+      ["know","knew","We knew the answer."],
+      ["think","thought","They thought about the problem."],
+      ["take","took","He took the book from the shelf."],
+      ["see","saw","I saw a bird outside."],
+      ["come","came","She came to the party."],
+      ["want","wanted","They wanted to go."],
+      ["use","used","He used my phone."],
+      ["find","found","She found a coin."],
+      ["give","gave","He gave me a present."],
+      ["tell","told","She told a story."],
+      ["work","worked","They worked all day."],
+      ["call","called","I called my friend."],
+      ["try","tried","He tried to help."],
+      ["ask","asked","She asked a question."],
+      ["need","needed","They needed help."],
+      ["feel","felt","I felt tired."],
+      ["become","became","He became a teacher."],
+      ["leave","left","She left early."],
+      ["put","put","I put the keys on the table."],
+      ["mean","meant","What he said meant a lot."],
+      ["keep","kept","She kept the secret."],
+      ["let","let","I let him borrow my pen."],
+      ["begin","began","She began her presentation."],
+      ["seem","seemed","It seemed like a good idea."],
+      ["help","helped","They helped us."],
+      ["talk","talked","We talked about school."],
+      ["turn","turned","He turned off the lights."],
+      ["start","started","She started the engine."],
+      ["show","showed","He showed me a photo."],
+      ["hear","heard","I heard a noise."],
+      ["play","played","They played soccer."],
+      ["run","ran","He ran to school."],
+      ["move","moved","She moved to a new house."],
+      ["live","lived","We lived in Bogotá."],
+      ["believe","believed","They believed in him."],
+      ["bring","brought","He brought snacks."],
+      ["happen","happened","It happened yesterday."],
+      ["write","wrote","She wrote a letter."],
+      ["provide","provided","They provided support."],
+      ["sit","sat","I sat near the window."],
+      ["stand","stood","She stood in line."],
+      ["lose","lost","He lost his wallet."],
+      ["pay","paid","I paid for the ticket."],
+      ["meet","met","They met at the café."],
+      ["include","included","The list included everyone."],
+      ["continue","continued","She continued talking."],
+      ["set","set","He set the table."],
+      ["learn","learned","We learned a lot."],
+      ["change","changed","I changed my clothes."],
+      ["lead","led","He led the group."],
+      ["understand","understood","She understood the question."],
+      ["watch","watched","They watched a movie."],
+      ["follow","followed","We followed the path."],
+      ["stop","stopped","He stopped suddenly."],
+      ["create","created","She created a website."],
+      ["speak","spoke","He spoke clearly."],
+      ["read","read","I read a good book."],
+      ["allow","allowed","They allowed us to enter."],
+      ["add","added","She added sugar."],
+      ["spend","spent","I spent my money."],
+      ["grow","grew","The plant grew fast."],
+      ["open","opened","He opened the door."],
+      ["walk","walked","They walked home."],
+      ["win","won","She won the race."],
+      ["offer","offered","He offered help."],
+      ["remember","remembered","I remembered her name."],
+      ["love","loved","They loved the movie."],
+      ["consider","considered","She considered the idea."],
+      ["appear","appeared","He appeared suddenly."],
+      ["buy","bought","I bought new shoes."],
+      ["wait","waited","We waited for the bus."],
+      ["serve","served","They served lunch."],
+      ["die","died","He died last year."],
+      ["send","sent","I sent an email."],
+      ["expect","expected","She expected a reply."],
+      ["build","built","He built a house."],
+      ["stay","stayed","They stayed late."],
+      ["fall","fell","She fell down."],
+      ["cut","cut","He cut his finger."],
+      ["reach","reached","We reached the top."],
+      ["kill","killed","They killed the monster."],
+      ["remain","remained","He remained calm."],
+      ["suggest","suggested","I suggested a solution."],
+      ["raise","raised","She raised her hand."],
+      ["pass","passed","They passed the test."],
+      ["sell","sold","He sold his bike."],
+      ["require","required","It required attention."],
+      ["report","reported","They reported the news."],
+      ["decide","decided","She decided to go."],
+      ["pull","pulled","He pulled the rope."],
+      ["return","returned","I returned the book."]
+    ];
+
+    // Build cards: for each verb, create two card objects
+    // Type "base" shows the base form, type "past" shows past form + sentence
+    function buildDeck(selectedList){
+      const deck = [];
+      selectedList.forEach((v, idx) => {
+        deck.push({id: idx, type: "base", text: v[0]});
+        deck.push({id: idx, type: "past", text: v[1] + " — " + v[2]});
+      });
+      return deck;
+    }
+
+    // Fisher-Yates shuffle
+    function shuffle(array){
+      for(let i=array.length-1;i>0;i--){
+        const j = Math.floor(Math.random()*(i+1));
+        [array[i], array[j]] = [array[j], array[i]];
+      }
+      return array;
+    }
+
+    // Game state
+    let gridEl = document.getElementById('grid');
+    let movesEl = document.getElementById('moves');
+    let timerEl = document.getElementById('timer');
+    let matchedEl = document.getElementById('matchedCount');
+    let totalPairsEl = document.getElementById('totalPairs');
+    let messageEl = document.getElementById('message');
+    let shuffleBtn = document.getElementById('shuffleBtn');
+
+    let deck = [];
+    let firstCard = null;
+    let secondCard = null;
+    let lockBoard = false;
+    let matchedPairs = 0;
+    let moves = 0;
+    let timerInterval = null;
+    let secondsElapsed = 0;
+
+    // Initialize game with all verbs (you can reduce for shorter games)
+    function initGame(){
+      stopTimer();
+      secondsElapsed = 0;
+      updateTimerDisplay();
+      firstCard = null;
+      secondCard = null;
+      lockBoard = false;
+      matchedPairs = 0;
+      moves = 0;
+      movesEl.textContent = moves;
+      matchedEl.textContent = matchedPairs;
+      // Use all verbs:
+      deck = buildDeck(verbs);
+      deck = shuffle(deck);
+      renderGrid();
+      totalPairsEl.textContent = verbs.length;
+      messageEl.style.display = 'none';
+    }
+
+    function renderGrid(){
+      gridEl.innerHTML = '';
+      deck.forEach((cardObj, index) => {
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.dataset.id = cardObj.id;
+        card.dataset.type = cardObj.type;
+        card.dataset.index = index;
+        card.tabIndex = 0;
+        // For accessibility, label before click
+        const small = document.createElement('div');
+        small.className = 'small';
+        small.textContent = cardObj.type === 'base' ? 'base' : 'past';
+        const content = document.createElement('div');
+        content.className = 'content';
+        content.textContent = cardObj.text;
+        card.appendChild(small);
+        card.appendChild(content);
+        card.addEventListener('click', onCardClick);
+        card.addEventListener('keypress', (e)=>{ if(e.key==='Enter' || e.key===' ') onCardClick.call(card, e); });
+        gridEl.appendChild(card);
+      });
+    }
+
+    function onCardClick(e){
+      if(lockBoard) return;
+      const el = this;
+      // prevent clicking matched
+      if(el.classList.contains('matched') || el.classList.contains('flipped')) return;
+
+      // Start timer on first move
+      if(moves === 0 && !timerInterval) startTimer();
+
+      el.classList.add('flipped');
+      // reveal content visually by toggling class; content is already visible text but style changes
+      if(!firstCard){
+        firstCard = el;
+        return;
+      }
+      secondCard = el;
+      lockBoard = true; // prevent more clicks until check
+      moves++;
+      movesEl.textContent = moves;
+
+      // Check match: same id but different type (base vs past)
+      if(firstCard.dataset.id === secondCard.dataset.id && firstCard.dataset.type !== secondCard.dataset.type){
+        // matched
+        setTimeout(() => {
+          firstCard.classList.add('matched');
+          secondCard.classList.add('matched');
+          firstCard.removeEventListener('click', onCardClick);
+          secondCard.removeEventListener('click', onCardClick);
+          matchedPairs++;
+          matchedEl.textContent = matchedPairs;
+          resetTurn();
+          if(matchedPairs === verbs.length){
+            finishGame();
+          }
+        }, 300);
+      } else {
+        // not matched: flip back
+        setTimeout(() => {
+          firstCard.classList.remove('flipped');
+          secondCard.classList.remove('flipped');
+          resetTurn();
+        }, 900);
+      }
+    }
+
+    function resetTurn(){
+      [firstCard, secondCard] = [null, null];
+      lockBoard = false;
+    }
+
+    // Timer
+    function startTimer(){
+      timerInterval = setInterval(()=> {
+        secondsElapsed++;
+        updateTimerDisplay();
+      }, 1000);
+    }
+    function stopTimer(){
+      if(timerInterval) clearInterval(timerInterval);
+      timerInterval = null;
+    }
+    function updateTimerDisplay(){
+      const mm = String(Math.floor(secondsElapsed/60)).padStart(2,'0');
+      const ss = String(secondsElapsed%60).padStart(2,'0');
+      timerEl.textContent = `${mm}:${ss}`;
+    }
+
+    function finishGame(){
+      stopTimer();
+      messageEl.style.display = 'block';
+      messageEl.innerHTML = `<strong>¡Felicidades!</strong> Completaste el juego en <strong>${moves}</strong> movimientos y <strong>${timerEl.textContent}</strong>. Puedes reiniciar para jugar otra vez.`;
+    }
+
+    // Shuffle / restart button
+    shuffleBtn.addEventListener('click', () => {
+      // simple confirmation
+      if(confirm('¿Reiniciar el juego y mezclar las tarjetas?')){
+        initGame();
+      }
+    });
+
+    // Initialize when loaded
+    initGame();
+  </script>
+</body>
+</html>
